@@ -43,17 +43,17 @@ class TextOverlay(MDWidget):
         )
         self.add_widget(self.commands)
         
-        # Mouse position label (new)
-        self.mouse_pos_label = MDLabel(
-            text="Mouse: (0, 0)",
-            font_size=self.font_size,
-            halign="right",
-            valign="bottom",
-            adaptive_size=True,
-            color=(1, 1, 1, 1),
-            opacity=0
-        )
-        self.add_widget(self.mouse_pos_label)
+        # # Mouse position label (new)
+        # self.mouse_pos_label = MDLabel(
+        #     text="Mouse: (0, 0)",
+        #     font_size=self.font_size,
+        #     halign="right",
+        #     valign="bottom",
+        #     adaptive_size=True,
+        #     color=(1, 1, 1, 1),
+        #     opacity=0
+        # )
+        # self.add_widget(self.mouse_pos_label)
         
         # Screenshot feedback label
         self.screenshot_feedback = MDLabel(
@@ -114,8 +114,8 @@ class TextOverlay(MDWidget):
                              Window.height - self.fps_label.height - margin)
         
         # Update mouse position label (bottom right)
-        self.mouse_pos_label.pos = (Window.width - self.mouse_pos_label.width - margin,
-                                   margin)
+        # self.mouse_pos_label.pos = (Window.width - self.mouse_pos_label.width - margin,
+        #                            margin)
         
         # Update screenshot feedback position (top center)
         if self.screenshot_feedback.opacity > 0:
@@ -126,7 +126,8 @@ class TextOverlay(MDWidget):
     
     def update_mouse_pos(self, x, y):
         """Update the mouse position display with relative coordinates"""
-        self.mouse_pos_label.text = f"Mouse: ({int(x)}, {int(y)})"
+        # self.mouse_pos_label.text = f"Mouse: ({int(x)}, {int(y)})"
+
         # Force position update on text change
         # self.mouse_pos_label.texture_update()  # Force texture update
         # self._update_positions(0)
@@ -148,7 +149,7 @@ class TextOverlay(MDWidget):
         
         # Create animations for all elements
         duration = 0.3
-        for widget in [self.commands, self.fps_label, self.mouse_pos_label]:
+        for widget in [self.commands, self.fps_label]: #, self.mouse_pos_label]:
             anim = Animation(opacity=target_opacity, duration=duration)
             anim.start(widget)
 

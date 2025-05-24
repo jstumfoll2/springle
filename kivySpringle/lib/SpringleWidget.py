@@ -25,9 +25,7 @@ class SpringleWidget(MDWidget):
         # Window handling
         Window.bind(on_resize=self._on_resize)
         Window.bind(mouse_pos=self._on_mouse_move)  # Add mouse position tracking
-        
-        # Store background color
-        self.background_color = [185/255, 150/255, 234/255, 1]  # Default purple
+
         
          # Bind to size and position changes
         self.bind(size=self._update_background, pos=self._update_background)
@@ -71,7 +69,10 @@ class SpringleWidget(MDWidget):
         
         # Start update loop
         Clock.schedule_interval(self.widget_update, 1.0/120.0)
-    
+        
+        # Store background color
+        self.background_color = [185/255, 150/255, 234/255, 1]  # Default purple
+
     def _init_circle_system(self, width, height):
         """Initialize or reinitialize the circle system"""
         self.circle_system = KivySpingleCircle(
@@ -114,7 +115,7 @@ class SpringleWidget(MDWidget):
             # Force update of mouse position relative to new center
             if hasattr(self, 'mouse_pos'):
                 self._on_mouse_move(None, self.mouse_pos)
-    
+
     def _on_mouse_move(self, window, pos):
         """Track mouse position and update display"""
         self.mouse_pos = pos
@@ -187,6 +188,8 @@ class SpringleWidget(MDWidget):
         elif keycode[1] == 'c':
             self.clear_groups()
             self.circle_system.clear_trails()
+            
+            self.canvas.clear()
             return True
         elif keycode[1] == 'o':
             self.toggle_options()
@@ -247,26 +250,24 @@ class SpringleWidget(MDWidget):
         with self.canvas.before:
             Color(*self.background_color)
             Rectangle(pos=self.pos, size=self.size)
-            
+
     def widget_update(self, dt):
         """Update animation state"""
         # Skip updates if paused
         if self.paused:
             return
             
-        # # Update parameters from current touch state
-        # self.params.mouse_button_pressed = self.touch_pressed
-        # if self.current_touch:
-        #     self.params.mouse_pos = self.current_touch.pos
+        # Update parameters from current touch state
+        self.params.mouse_button_pressed = self.touch_pressed
+        if self.current_touch:
+            self.params.mouse_pos = self.current_touch.pos
         
         # Update circle system
         self.circle_system.kivy_circle_update(1/60, self.params)
         
-        # Trigger a redraw
-        self.canvas.clear()
+        # Draw circles and trails
         with self.canvas:
             self._update_background()
-            # Draw circles and trails
             self.circle_system.draw(
                 self.canvas,
                 self.params.gradient_sharpness

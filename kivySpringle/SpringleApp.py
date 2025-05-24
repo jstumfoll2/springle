@@ -25,7 +25,7 @@ class SpringleApp(MDApp):
         root = FloatLayout()
         
         # Initialize profiler
-        self.profiler = initialize_profiler(self)
+        # self.profiler = initialize_profiler(self)
         
         # Create text overlay as a separate top-level widget
         self.text_overlay = TextOverlay()
@@ -46,10 +46,10 @@ class SpringleApp(MDApp):
         self.options_panel = OptionsPanel(self.springle_widget)
         self.nav_drawer.add_widget(self.options_panel)
         
-        
-        root.add_widget(self.text_overlay)
-        root.add_widget(self.nav_drawer)
+        # Add widgets
         root.add_widget(self.springle_widget)
+        root.add_widget(self.nav_drawer)
+        root.add_widget(self.text_overlay, canvas='after')
         
         # Set initial window size (width, height)
         Window.bind(on_resize=self._on_resize)
@@ -64,7 +64,7 @@ class SpringleApp(MDApp):
         # Manually trigger window resize handling to initialize the circle system correctly
         self.springle_widget._on_resize(None, *Window.size)  # Call the resize handler manually
         
-        self.profiler = initialize_profiler(self)
+        # self.profiler = initialize_profiler(self)
     
     def on_pause(self):
         """Handle app pause"""

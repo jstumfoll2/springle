@@ -1,4 +1,4 @@
-from kivy.graphics import Color, Ellipse
+from kivy.graphics import Color, Ellipse, Canvas
 from kivy.graphics.texture import Texture
 import math
 
@@ -49,6 +49,10 @@ class KivySpingleCircle:
         self.center = (WIDTH // 2, HEIGHT // 2)
         self.screen_diagonal = math.sqrt(WIDTH**2 + HEIGHT**2)
         
+        # Add canvas indexing and instruction groups
+        self.canvas_layers = {}  # Store canvas instructions by group_id
+        self.active_groups = set()  # Track active groups
+        
         # Initialize with default parameters
         self.params = SpringleParams.from_defaults()
         
@@ -57,14 +61,14 @@ class KivySpingleCircle:
             fade_duration=self.params.fade_duration,
             max_points=50000  # Adjust based on performance needs
         )
-        
+            
         # Initialize groups with an ID counter
         self._next_group_id = 0
-        self.groups = [self._create_group(
+        self.groups = []
+        self.create_new_group(
             min_circles, max_circles, 0, base_size,
             radial_velocity, angular_velocity,
-            radial_acceleration, angular_acceleration, False
-        )]
+            radial_acceleration, angular_acceleration, False)
         self.groups[0].creation_time = 0.0
         self.max_groups = 7
         
@@ -140,12 +144,12 @@ class KivySpingleCircle:
 
         return texture
     
-    def _create_group(self, min_circles, max_circles, radius, base_size, 
+    def create_new_group(self, min_circles, max_circles, radius, base_size, 
                      radial_velocity, angular_velocity,
                      radial_acceleration, angular_acceleration, 
                      is_mouse_group=False):
         """Create a new group with unique ID."""
-        group = OrbitGroup(
+        new_group = OrbitGroup(
             trail_store=self.trail_store,
             group_id=self._next_group_id,
             min_circles=min_circles,
@@ -158,31 +162,16 @@ class KivySpingleCircle:
             angular_acceleration=angular_acceleration,
             is_mouse_group=is_mouse_group
         )
+        self.canvas_layers[self._next_group_id] = Canvas()
         self._next_group_id += 1
-        group.center = self.center  # Ensure group has center reference
-        return group
-    
-    def create_new_group(self, min_circles, max_circles, radial_velocity, 
-                        angular_velocity, base_size):
-        """Create a new orbit group with current parameters"""
-        new_group = OrbitGroup(
-            min_circles=min_circles,
-            max_circles=max_circles,
-            radius=0,  # Start at center
-            base_size=base_size,
-            radial_velocity=radial_velocity,
-            angular_velocity=angular_velocity,
-            radial_acceleration=self.params.radial_acceleration,
-            angular_acceleration=self.params.angular_acceleration,
-            is_mouse_group=False
-        )
-        new_group.creation_time = self.simulation_time
+        new_group.center = self.center  # Ensure group has center reference
         self.groups.append(new_group)
         return new_group
 
-    def _create_new_group(self, params):
+    def create_new_group_wparams(self, params):
         """Separated group creation for better organization and performance."""
-        new_group = self._create_group(
+        
+        new_group = self.create_new_group(
             params.min_circles,
             params.max_circles,
             0,
@@ -194,13 +183,16 @@ class KivySpingleCircle:
             False
         )
         new_group.creation_time = self.simulation_time
+        self.canvas_layers[self._next_group_id] = Canvas()
+        self._next_group_id += 1
+        new_group.center = self.center  # Ensure group has center reference
         self.groups.append(new_group)
     
     def _handle_mouse_input(self, mouse_pos, dt):
         """Separated mouse handling for better organization and performance."""
         if not self.mouse_control.is_dragging:
             self.mouse_control.start_drag(mouse_pos)
-            new_group = self._create_group(
+            new_group = self.create_new_group(
                 self.params.min_circles,
                 self.params.max_circles,
                 0,
@@ -309,7 +301,7 @@ class KivySpingleCircle:
         
         # Create new group if needed and under limit
         if spawn_needed and active_groups < params.max_groups:
-            self._create_new_group(params)
+            self.create_new_group_wparams(params)
           
         
     def draw(self, screen, gradient_sharpness=2.0):
@@ -319,7 +311,12 @@ class KivySpingleCircle:
         
         # Draw all elements in order
         # print ('Elements: ', len(trail_elements))
+
         for element in trail_elements: # + circle_elements:
+            
+            layer_canvas = self.canvas_layers[element.group_id]
+            
+            # with layer_canvas:
             texture = self._get_cached_gradient(
                 element.size,
                 element.color,
@@ -331,7 +328,9 @@ class KivySpingleCircle:
             Ellipse(
                 texture=texture,
                 pos=(element.x - element.size/2,
-                     element.y - element.size/2),
+                    element.y - element.size/2),
                 size=(element.size, element.size),
                 segments=12
             )
+
+        self.trail_store.clear_all()

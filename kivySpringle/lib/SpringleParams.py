@@ -46,16 +46,16 @@ class SpringleParams:
             angular_acceleration=0.5,   # How quickly rotation changes
             
             # Visual parameters - tuned for optimal appearance
-            base_size=25.0,            # Base circle diameter
+            base_size=40.0,            # Base circle diameter
             fade_duration=5.0,         # How long trails persist
-            space_factor=0.5,          # Controls trail point density
-            max_alpha=200,             # Maximum trail opacity (0-255)
+            space_factor=2,          # Controls trail point density
+            max_alpha=255,             # Maximum trail opacity (0-255)
             color_transition_speed=0.2, # How fast colors change
             
             # System parameters
             spawn_cooldown=4.0,        # Time between auto-spawns
             auto_generate=True,        # Whether to auto-spawn groups
-            gradient_sharpness=0.2,    # Circle edge softness
+            gradient_sharpness=0.6,    # Circle edge softness
             
             # Input state - initialized to neutral
             mouse_button_pressed=False,

@@ -286,7 +286,7 @@ class SpringleProfiler:
         # circle_system.group_update = self.profile_method(circle_system.group_update)
         # circle_system.update_mouse = self.profile_method(circle_system.update_mouse)
         # circle_system.update_group_spawn = self.profile_method(circle_system.update_group_spawn)
-        # circle_system._create_new_group = self.profile_method(circle_system._create_new_group)
+        # circle_system.create_new_group = self.profile_method(circle_system.create_new_group)
         # circle_system._get_cached_gradient = self.profile_method(circle_system._get_cached_gradient)
         
         circle_system.draw = self.profile_method(circle_system.draw)
