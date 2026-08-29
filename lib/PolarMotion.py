@@ -1,6 +1,9 @@
 import math
 import random
 
+_TWO_PI = 2 * math.pi
+
+
 class PolarMotion:
     """
     Handles motion in polar coordinates with proper bounds and limits.
@@ -22,6 +25,11 @@ class PolarMotion:
     MIN_RADIAL_ACCELERATION = -2000
     MAX_ANGULAR_ACCELERATION = math.pi * 8  # 4 rotations/sec²
     MIN_ANGULAR_ACCELERATION = -math.pi * 8
+
+    # One PolarMotion exists per circle and update() runs on all of them every
+    # frame; __slots__ removes the per-instance dict and speeds attribute access.
+    __slots__ = ('_radius', '_theta', '_radial_velocity', '_angular_velocity',
+                 '_radial_acceleration', '_angular_acceleration', '_total_time')
 
     def __init__(self, radius=0, theta=0, radial_velocity=0, angular_velocity=0,
                  radial_acceleration=0, angular_acceleration=0):
@@ -107,7 +115,7 @@ class PolarMotion:
     
     def _normalize_angle(self, angle):
         """Normalize angle to [0, 2π] range."""
-        return angle % (2 * math.pi)
+        return angle % _TWO_PI
     
     def _clamp_radial_velocity(self, value):
         """Limit radial velocity to prevent excessive speeds."""
@@ -140,30 +148,26 @@ class PolarMotion:
             dt (float): Time step in seconds
         """
         self._total_time += dt
-        
+
+        # Read the fields into locals once.  Going through the clamping
+        # properties here cost ~10 property calls per circle per frame for no
+        # benefit -- the clamps below already bound every value that is stored.
+        vr = self._radial_velocity
+        vt = self._angular_velocity
+        ar = self._radial_acceleration
+        at = self._angular_acceleration
+
         # Update velocities using acceleration (with mid-point integration)
-        mid_radial_velocity = self._radial_velocity + self._radial_acceleration * dt / 2
-        mid_angular_velocity = self._angular_velocity + self._angular_acceleration * dt / 2
-        
-        # Clamp mid-point velocities
-        mid_radial_velocity = self._clamp_radial_velocity(mid_radial_velocity)
-        mid_angular_velocity = self._clamp_angular_velocity(mid_angular_velocity)
-        
+        mid_radial_velocity = self._clamp_radial_velocity(vr + ar * dt / 2)
+        mid_angular_velocity = self._clamp_angular_velocity(vt + at * dt / 2)
+
         # Update final velocities
-        self._radial_velocity = self._clamp_radial_velocity(
-            self._radial_velocity + self._radial_acceleration * dt
-        )
-        self._angular_velocity = self._clamp_angular_velocity(
-            self._angular_velocity + self._angular_acceleration * dt
-        )
-        
+        self._radial_velocity = self._clamp_radial_velocity(vr + ar * dt)
+        self._angular_velocity = self._clamp_angular_velocity(vt + at * dt)
+
         # Update position using mid-point velocities for better accuracy
-        self._radius = self._clamp_radius(
-            self._radius + mid_radial_velocity * dt
-        )
-        self._theta = self._normalize_angle(
-            self._theta + mid_angular_velocity * dt
-        )
+        self._radius = self._clamp_radius(self._radius + mid_radial_velocity * dt)
+        self._theta = (self._theta + mid_angular_velocity * dt) % _TWO_PI
     
     def to_cartesian(self, origin_x=0, origin_y=0):
         """

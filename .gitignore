@@ -6,3 +6,5 @@ lib/__pycache__/*
 kivySpringle/lib/__pycache__/*
 /*.png
 data/screenshots/*
+.buildozer/
+.venv/

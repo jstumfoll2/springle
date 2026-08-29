@@ -18,7 +18,7 @@ class OrbitGroup:
     MAX_ACCELERATION_VARIATION = 1.0
     VISIBILITY_MARGIN = 1.1  # How far off screen before marking as inactive
     
-    def __init__(self, trail_store, group_id, min_circles, max_circles, radius, base_size, 
+    def __init__(self, renderer, group_id, min_circles, max_circles, radius, base_size, 
                  radial_velocity, angular_velocity,
                  radial_acceleration, angular_acceleration,  
                  is_mouse_group=False):
@@ -26,7 +26,7 @@ class OrbitGroup:
         Initialize orbit group with parameter validation.
         
         Args:
-            trail_store: Centralized trail storage system
+            renderer: Object exposing stamp_trail_point(x, y, color, size)
             group_id: Unique identifier for this group
             min_circles (int): Minimum number of circles
             max_circles (int): Maximum number of circles
@@ -38,12 +38,13 @@ class OrbitGroup:
             angular_acceleration (float): Initial angular acceleration
             is_mouse_group (bool): Whether this group is controlled by mouse
         """
-        # Store TrailStore reference and group ID
-        self.trail_store = trail_store
+        # Store renderer reference and group ID
+        self.renderer = renderer
         self.group_id = group_id
-        
+
         # Validate parameters
-        self.validate_parameters(min_circles, max_circles, radius, base_size)
+        min_circles, max_circles, radius, base_size = self.validate_parameters(
+            min_circles, max_circles, radius, base_size)
         
         # Set time_offset to 0 for mouse groups to prevent initial variations
         self.is_mouse_group = is_mouse_group
@@ -78,7 +79,11 @@ class OrbitGroup:
                           radial_acceleration, angular_acceleration)
 
     def validate_parameters(self, min_circles, max_circles, radius, base_size):
-        """Validate input parameters."""
+        """Clamp input parameters into a usable range and return them.
+
+        This previously reassigned its locals and returned None, so it had no
+        effect on the caller.
+        """
         if min_circles < 1:
             min_circles = 1
         if max_circles < min_circles:
@@ -87,6 +92,7 @@ class OrbitGroup:
             radius = 1
         if base_size <= 0:
             base_size = 1
+        return min_circles, max_circles, radius, base_size
 
     def get_validated_circle_count(self, min_circles, max_circles):
         """Get validated number of circles with bounds checking."""
@@ -158,11 +164,13 @@ class OrbitGroup:
                                      angular_acceleration * self.at_variation
             )
             
-            # Simplified circle state (removed trail array)
+            # Trail points go straight into the renderer's accumulation
+            # buffer, so only the last stamped position is kept (for spacing).
             circle = {
                 'motion': motion,
                 'color_index': i % self.colors.COLORS_PER_PALETTE,
                 'time_offset': 0 if self.is_mouse_group else self.time_offset,
+                'last_trail_pos': None,
                 'size_variation': self.size_variation,
                 'base_size': base_size,
                 'active': True
@@ -257,38 +265,48 @@ class OrbitGroup:
             circle['motion'].angular_acceleration = 0
             
     def group_update(self, dt, current_time, space_factor, screen_center):
-        """Optimized circle updating."""
-        # Pre-calculate common values
+        """Advance every circle and stamp trail points that are far enough apart.
+
+        Spacing is by distance travelled, matching the pygame renderer and the
+        "Trail Point Spacing" slider.  The previous time-based gate compared
+        against `_last_trail_time`, which was reassigned on every iteration
+        regardless of whether a point was added -- so the interval it measured
+        was always a single frame and trail points were almost never emitted.
+        """
         screen_center = self.center
-        should_add_trail = current_time - self._last_trail_time >= 0.01 * space_factor # Limit trail frequency
-        
-        # Batch update circles
+
+        # Every circle in a group shares a radius and a colour, so size and
+        # colour only need computing once per group.
         current_size = self.calculate_circle_size(self.circles[0])
         color = self.colors.getColor(
             self.palette_index,
             self.circles[0]['color_index'],
             self.color_transition
         )
-        texture = None # self.get_texture()
+        min_spacing = current_size * space_factor
+
         for circle in self.circles:
-            # Update motion
             circle['motion'].update(dt)
-            
-            # Update time offset for non-mouse groups
+
             if not self.is_mouse_group:
                 circle['time_offset'] += dt
-            
-            # Only add trail points periodically
-            if self.is_circle_visible and should_add_trail:
-                x, y = self.get_circle_cartesian_pos(circle, screen_center)
-                
-                self.trail_store.add_point(
-                    x=x,
-                    y=y,
-                    color=color,
-                    size=current_size,
-                    group_id=self.group_id,
-                    creation_time=current_time,
-                    texture=texture
-                )
-            self._last_trail_time  = current_time
+
+            x, y = self.get_circle_cartesian_pos(circle, screen_center)
+            last = circle['last_trail_pos']
+            if last is not None:
+                dx = x - last[0]
+                dy = y - last[1]
+                if (dx * dx + dy * dy) < min_spacing * min_spacing:
+                    continue
+
+            if circle['color_index'] != self.circles[0]['color_index']:
+                point_color = self.colors.getColor(
+                    self.palette_index, circle['color_index'],
+                    self.color_transition)
+            else:
+                point_color = color
+
+            self.renderer.stamp_trail_point(x, y, point_color, current_size)
+            circle['last_trail_pos'] = (x, y)
+
+        self._last_trail_time = current_time

@@ -15,6 +15,7 @@ class SpringleParams:
     mouse_pos: tuple
     fade_duration: float
     space_factor: float
+    max_alpha: int = 200
     auto_generate: bool = True
 
     @classmethod
@@ -31,5 +32,6 @@ class SpringleParams:
             mouse_button_pressed=False,
             mouse_pos=(0, 0),
             fade_duration=2.0,
-            space_factor=0.5
+            space_factor=0.5,
+            max_alpha=200
         )

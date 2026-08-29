@@ -22,18 +22,25 @@ class SpringleWidget(MDWidget):
         # Initialize system parameters
         self.params = SpringleParams.from_defaults()
         
+        # Background colour must exist before the first _update_background.
+        self.background_color = [185/255, 150/255, 234/255, 1]  # Default purple
+        self.circle_system = None
+        self._bg_rect = None
+        self._trail_rect = None
+
         # Window handling
         Window.bind(on_resize=self._on_resize)
         Window.bind(mouse_pos=self._on_mouse_move)  # Add mouse position tracking
 
-        
-         # Bind to size and position changes
-        self.bind(size=self._update_background, pos=self._update_background)
-        
         # Initialize circle system with current window size
         self.WIDTH = 800
         self.HEIGHT = 600
         self._init_circle_system(self.WIDTH, self.HEIGHT) # initial size, resized soon after
+
+        # Bind to size and position changes (after circle_system exists, since
+        # the background rebuild references its trail texture)
+        self.bind(size=self._update_background, pos=self._update_background)
+        self._update_background()
         
         # Restore parameters
         self.params.validate()
@@ -67,12 +74,12 @@ class SpringleWidget(MDWidget):
         self.paused = False
         self.auto_generate = True
         
-        # Start update loop
-        Clock.schedule_interval(self.widget_update, 1.0/120.0)
+        # Drive from the display refresh and use the real frame interval.
+        # This used to tick at 120 Hz while passing a hardcoded dt of 1/60,
+        # so the simulation ran at up to double speed and ignored the actual
+        # frame time entirely.
+        Clock.schedule_interval(self.widget_update, 0)
         
-        # Store background color
-        self.background_color = [185/255, 150/255, 234/255, 1]  # Default purple
-
     def _init_circle_system(self, width, height):
         """Initialize or reinitialize the circle system"""
         self.circle_system = KivySpingleCircle(
@@ -94,27 +101,24 @@ class SpringleWidget(MDWidget):
         self.circle_system.fade_duration = self.params.fade_duration
     
     def _on_resize(self, instance, width, height):
-        """Handle window resize events"""
-        if width > 0 and height > 0:  # Prevent invalid dimensions
-            self.WIDTH = width
-            self.HEIGHT = height
-            
-            # Store current parameters
-            current_params = self.params.copy()
-            
-            # Reinitialize circle system with new dimensions
-            self._init_circle_system(width, height)
-            
-            # Restore parameters
-            self.params = current_params
-            self.params.validate()
-            
-            # Update circle system with restored parameters
-            self._sync_parameters()
-            
-            # Force update of mouse position relative to new center
-            if hasattr(self, 'mouse_pos'):
-                self._on_mouse_move(None, self.mouse_pos)
+        """Handle window resize events.
+
+        The circle system is resized in place.  Rebuilding it from scratch on
+        every resize event (the old behaviour) discarded all running groups and
+        reallocated the whole system mid-drag.
+        """
+        if width <= 0 or height <= 0:
+            return
+
+        self.WIDTH = width
+        self.HEIGHT = height
+        self.circle_system.resize(width, height)
+        self._sync_parameters()
+        self._update_background()
+
+        # Force update of mouse position relative to new center
+        if hasattr(self, 'mouse_pos'):
+            self._on_mouse_move(None, self.mouse_pos)
 
     def _on_mouse_move(self, window, pos):
         """Track mouse position and update display"""
@@ -188,8 +192,6 @@ class SpringleWidget(MDWidget):
         elif keycode[1] == 'c':
             self.clear_groups()
             self.circle_system.clear_trails()
-            
-            self.canvas.clear()
             return True
         elif keycode[1] == 'o':
             self.toggle_options()
@@ -240,35 +242,43 @@ class SpringleWidget(MDWidget):
             if hasattr(MDApp.get_running_app(), 'text_overlay'):
                 MDApp.get_running_app().text_overlay.show_screenshot_message(False)
                 
-    def set_background_color(self, color):
-        """Set the background color"""
-        self.background_color = color
-        
     def _update_background(self, *args):
-        """Update background rectangle"""
+        """Rebuild the persistent background and trail-texture instructions.
+
+        Called only on size/position/colour changes -- not per frame.  Doing
+        this inside the per-frame draw used to clear and reallocate canvas
+        instructions 60 times a second.
+        """
         self.canvas.before.clear()
         with self.canvas.before:
             Color(*self.background_color)
-            Rectangle(pos=self.pos, size=self.size)
+            self._bg_rect = Rectangle(pos=self.pos, size=self.size)
+            # The accumulated trail buffer, composited over the background.
+            Color(1, 1, 1, 1)
+            self._trail_rect = Rectangle(
+                pos=self.pos, size=self.size,
+                texture=self.circle_system.texture if self.circle_system else None)
+
+    def set_background_color(self, color):
+        """Set the background color"""
+        self.background_color = color
+        self._update_background()
 
     def widget_update(self, dt):
-        """Update animation state"""
-        # Skip updates if paused
-        if self.paused:
-            return
-            
-        # Update parameters from current touch state
-        self.params.mouse_button_pressed = self.touch_pressed
-        if self.current_touch:
-            self.params.mouse_pos = self.current_touch.pos
-        
-        # Update circle system
-        self.circle_system.kivy_circle_update(1/60, self.params)
-        
-        # Draw circles and trails
-        with self.canvas:
-            self._update_background()
-            self.circle_system.draw(
-                self.canvas,
-                self.params.gradient_sharpness
-            )
+        """Advance the simulation and redraw."""
+        # Clamp dt so a stall (or a debugger pause) cannot teleport the
+        # simulation forward by an arbitrary amount.
+        dt = min(dt, 1.0 / 20.0)
+
+        if not self.paused:
+            self.params.mouse_button_pressed = self.touch_pressed
+            if self.current_touch:
+                self.params.mouse_pos = self.current_touch.pos
+
+            self.circle_system.kivy_circle_update(dt, self.params)
+
+        # Live circles are the only per-frame instructions.  They live in
+        # canvas.after and are rebuilt each frame; the trail texture and the
+        # background are persistent instructions that never accumulate.
+        self.canvas.after.clear()
+        self.circle_system.draw_live_circles(self.canvas.after)

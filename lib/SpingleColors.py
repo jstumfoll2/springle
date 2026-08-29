@@ -1,3 +1,4 @@
+from collections import OrderedDict
 from typing import Tuple, List
 
 class SpingleColors:
@@ -146,8 +147,8 @@ class SpingleColors:
         # Validate all palettes on initialization
         self._validate_palettes()
         
-        # Cache for interpolated colors
-        self._color_cache = {}
+        # Cache for interpolated colors (LRU; entries are small tuples)
+        self._color_cache = OrderedDict()
         self._max_cache_size = 1000
     
     def _validate_palettes(self) -> None:
@@ -220,11 +221,13 @@ class SpingleColors:
         return (pattern_index, color_index, rounded_transition)
     
     def _manage_cache(self) -> None:
-        """Manage color cache size."""
-        if len(self._color_cache) > self._max_cache_size:
-            # Clear half of the cache when it gets too large
-            cache_items = list(self._color_cache.items())
-            self._color_cache = dict(cache_items[len(cache_items)//2:])
+        """Evict least-recently-used entries once the cache is over budget.
+
+        This used to rebuild the whole dict by halving it, which is O(n) and
+        discarded hot entries alongside cold ones.
+        """
+        while len(self._color_cache) > self._max_cache_size:
+            self._color_cache.popitem(last=False)
     
     def lerp_color(self, color1: ColorType, color2: ColorType, 
                    t: float, use_lab: bool = True) -> ColorType:
@@ -360,8 +363,10 @@ class SpingleColors:
             
             # Check cache
             cache_key = self._get_cache_key(pattern_index, color_index, transition_factor)
-            if cache_key in self._color_cache:
-                return self._color_cache[cache_key]
+            cached = self._color_cache.get(cache_key)
+            if cached is not None:
+                self._color_cache.move_to_end(cache_key)
+                return cached
             
             # Get colors from current and next pattern
             current_palette = self.COLOR_PALETTES[pattern_index]

@@ -289,13 +289,9 @@ class SpringleProfiler:
         # circle_system.create_new_group = self.profile_method(circle_system.create_new_group)
         # circle_system._get_cached_gradient = self.profile_method(circle_system._get_cached_gradient)
         
-        circle_system.draw = self.profile_method(circle_system.draw)
-        
-        
-        trail_store = circle_system.trail_store
-        trail_store.trail_store_update = self.profile_method(trail_store.trail_store_update)
-        # trail_store.get_drawable_elements = self.profile_method(trail_store.get_drawable_elements)
-        
+        circle_system.draw_live_circles = self.profile_method(circle_system.draw_live_circles)
+        circle_system.group_update = self.profile_method(circle_system.group_update)
+
 
 
 def initialize_profiler(app):

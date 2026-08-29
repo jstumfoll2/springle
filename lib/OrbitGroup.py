@@ -37,7 +37,8 @@ class OrbitGroup:
             is_mouse_group (bool): Whether this group is controlled by mouse
         """
         # Validate parameters
-        self.validate_parameters(min_circles, max_circles, radius, base_size)
+        min_circles, max_circles, radius, base_size = self.validate_parameters(
+            min_circles, max_circles, radius, base_size)
         
         # Set time_offset to 0 for mouse groups to prevent initial variations
         self.is_mouse_group = is_mouse_group
@@ -63,7 +64,11 @@ class OrbitGroup:
                           radial_acceleration, angular_acceleration)
 
     def validate_parameters(self, min_circles, max_circles, radius, base_size):
-        """Validate input parameters."""
+        """Clamp input parameters into a usable range.
+
+        Returns the corrected values -- the caller must use them.  This
+        previously reassigned its locals and returned None, so it had no effect.
+        """
         if min_circles < 1:
             min_circles = 1
         if max_circles < min_circles:
@@ -72,6 +77,7 @@ class OrbitGroup:
             radius = 1
         if base_size <= 0:
             base_size = 1
+        return min_circles, max_circles, radius, base_size
 
     def get_validated_circle_count(self, min_circles, max_circles):
         """Get validated number of circles with bounds checking."""
@@ -143,11 +149,13 @@ class OrbitGroup:
                                      angular_acceleration * self.at_variation
             )
             
-            # Create circle with validated parameters
+            # Create circle with validated parameters.  Trail points are no
+            # longer stored per circle -- they are stamped straight into the
+            # renderer's accumulation surface, so only the last stamped position
+            # is needed (for trail point spacing).
             circle = {
                 'motion': motion,
                 'color_index': 0,
-                'trail': [],
                 'time_offset': 0 if self.is_mouse_group else self.time_offset,
                 'last_trail_pos': None,
                 'size_variation': self.size_variation,
@@ -162,14 +170,11 @@ class OrbitGroup:
         visibility_threshold = screen_diagonal * self.VISIBILITY_MARGIN
         
         # Filter out inactive circles
-        active_circles = []
-        for circle in self.circles:
-            if math.fabs(circle['motion'].radius) <= visibility_threshold:
-                active_circles.append(circle)
-            else:
-                # Clear memory used by trail
-                circle['trail'].clear()
-        
+        active_circles = [
+            circle for circle in self.circles
+            if math.fabs(circle['motion'].radius) <= visibility_threshold
+        ]
+
         self.circles = active_circles
         # Update group active status
         self.active = len(self.circles) > 0

@@ -24,7 +24,7 @@ class SpringleParams:
     # System parameters
     spawn_cooldown: float
     auto_generate: bool = True
-    gradient_sharpness: float = 5.0
+    gradient_sharpness: float = 1.0
     
     # Input state
     mouse_button_pressed: bool = False
@@ -55,7 +55,7 @@ class SpringleParams:
             # System parameters
             spawn_cooldown=4.0,        # Time between auto-spawns
             auto_generate=True,        # Whether to auto-spawn groups
-            gradient_sharpness=0.6,    # Circle edge softness
+            gradient_sharpness=1.0,    # 1.0 matches the pygame gradient exactly
             
             # Input state - initialized to neutral
             mouse_button_pressed=False,

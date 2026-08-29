@@ -199,8 +199,7 @@ class OptionsPanel(MDBoxLayout):
 
     def clear_trails(self, *args):
         if self.springle_widget.circle_system:
-            self.springle_widget.circle_system.trail_store.clear_all()
-            self.springle_widget.canvas.clear()
+            self.springle_widget.circle_system.clear_trails()
 
     def create_new_group(self, *args):
         if self.springle_widget.circle_system:
